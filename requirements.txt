@@ -1,4 +1,9 @@
 fastapi
 uvicorn
 python-dotenv
+
+# Gemini (LLM) engine (optional)
+google-genai
+
+# Legacy Gemini SDK (kept for compatibility; preferred is google-genai)
 google-generativeai

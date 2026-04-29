@@ -9,11 +9,31 @@ logger = logging.getLogger(__name__)
 
 
 class GeminiEngine:
-    def __init__(self, api_key: str, model_name: str = "gemini-1.5-flash") -> None:
-        import google.generativeai as genai
+    """Gemini decision engine.
 
-        genai.configure(api_key=api_key)
-        self._model = genai.GenerativeModel(model_name)
+    Prefers the new `google-genai` SDK; falls back to legacy `google-generativeai` if needed.
+    """
+
+    def __init__(self, api_key: str, model_name: str = "gemini-2.0-flash") -> None:
+        self._model_name = model_name
+
+        self._client = None
+        self._types = None
+        self._legacy_model = None
+
+        try:
+            from google import genai
+            from google.genai import types
+
+            self._client = genai.Client(api_key=api_key)
+            self._types = types
+            self._backend = "google-genai"
+        except ImportError:
+            import google.generativeai as genai
+
+            genai.configure(api_key=api_key)
+            self._legacy_model = genai.GenerativeModel(model_name)
+            self._backend = "google-generativeai"
 
     def decide(self, ticket_text: str) -> TicketResponse:
         prompt = (
@@ -27,14 +47,27 @@ class GeminiEngine:
             f"Ticket Text: {ticket_text!r}\n"
         )
 
-        response = self._model.generate_content(
-            prompt,
-            generation_config={"response_mime_type": "application/json"},
-        )
+        text = ""
+        if self._client is not None:
+            response = self._client.models.generate_content(
+                model=self._model_name,
+                contents=prompt,
+                config=self._types.GenerateContentConfig(
+                    responseMimeType="application/json"
+                ),
+            )
+            text = getattr(response, "text", "") or ""
+        elif self._legacy_model is not None:
+            response = self._legacy_model.generate_content(
+                prompt,
+                generation_config={"response_mime_type": "application/json"},
+            )
+            text = getattr(response, "text", "") or ""
+        else:
+            raise RuntimeError("Gemini engine is not configured")
 
-        parsed = _safe_json_parse(getattr(response, "text", "") or "")
+        parsed = _safe_json_parse(text)
         parsed["engine_used"] = "gemini"
-
         return TicketResponse.model_validate(parsed)
 
 

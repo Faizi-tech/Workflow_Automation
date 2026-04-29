@@ -63,7 +63,7 @@ async def engines():
     return {
         "mode": os.getenv("AI_ENGINE", "rules"),
         "gemini_configured": api_key_present,
-        "gemini_model": os.getenv("GEMINI_MODEL", "gemini-1.5-flash"),
+        "gemini_model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
         "available": [
             engine
             for engine in ["gemini" if api_key_present else None, "rules"]
@@ -86,7 +86,7 @@ def _select_engine():
     if mode in {"auto", "gemini"} and api_key:
         from app.services.gemini_engine import GeminiEngine
 
-        model_name = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+        model_name = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
         return ("gemini", GeminiEngine(api_key=api_key, model_name=model_name))
 
     return ("rules", RulesEngine())
@@ -109,7 +109,11 @@ async def process_ticket(request: TicketRequest):
                 engine.decide, request.ticket_text
             )
             return result
-        except Exception:
-            logger.exception("Gemini engine failed; falling back to rules")
+        except Exception as e:
+            logger.warning(
+                "Gemini engine failed (%s); falling back to rules",
+                f"{type(e).__name__}: {e}",
+            )
+            logger.debug("Gemini engine failure details", exc_info=True)
 
     return RulesEngine().decide(request.ticket_text)
