@@ -80,4 +80,4 @@ Example response:
 ## Environment Variables
 - `AI_ENGINE` = `rules` (default) or `gemini`
 - `GEMINI_API_KEY` = your Gemini API key (required for `AI_ENGINE=gemini`)
-- `GEMINI_MODEL` = Gemini model name (optional; default: `gemini-1.5-flash`)
+- `GEMINI_MODEL` = Gemini model name (optional; default: `gemini-2.0-flash`)
